@@ -1,6 +1,5 @@
 import cors from 'cors';
 import express from 'express';
-import path from 'node:path';
 import {
   buildBlinkMemoTx,
   getCoinGeckoTier,
@@ -32,11 +31,10 @@ export function createApp() {
   });
 
   // Serve bundled consumer web UI directly (100% reliable on Vercel Serverless + local)
-  app.get('/', (_req, res) => {
+  app.get(['/', '/api', '/index.html'], (_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(INDEX_HTML);
   });
-  app.use(express.static(path.resolve(process.cwd(), 'public')));
 
   app.get('/api/health', (_req, res) => {
     res.json({
