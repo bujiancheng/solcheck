@@ -5,6 +5,8 @@ import {
   getCoinGeckoTier,
   getTrendingTokens,
   runTokenCheckup,
+  runWalletXray,
+  searchSolanaTokens,
 } from './checkup.js';
 import { INDEX_HTML } from './ui.js';
 
@@ -60,6 +62,34 @@ export function createApp() {
         error: 'Failed to load trending Solana tokens',
         detail: (err as Error).message,
       });
+    }
+  });
+
+  app.get('/api/search', async (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (q.length < 2) {
+        res.status(400).json({ error: 'Enter at least 2 characters to search.' });
+        return;
+      }
+      const tokens = await searchSolanaTokens(q);
+      res.json({ query: q, count: tokens.length, tokens, attribution: 'Powered by CoinGecko API' });
+    } catch (err) {
+      res.status(502).json({ error: 'Search failed', detail: (err as Error).message });
+    }
+  });
+
+  app.get('/api/wallet-xray/:wallet', async (req, res) => {
+    try {
+      const wallet = req.params.wallet.trim();
+      if (wallet.length < 32) {
+        res.status(400).json({ error: 'Please enter a valid Solana wallet address.' });
+        return;
+      }
+      const xray = await runWalletXray(wallet);
+      res.json({ ...xray, attribution: 'Powered by CoinGecko API' });
+    } catch (err) {
+      res.status(400).json({ error: 'Wallet X-Ray failed', detail: (err as Error).message });
     }
   });
 

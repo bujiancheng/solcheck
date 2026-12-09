@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SolCheck — 3-Second Solana Token Safety Checkup & Blinks</title>
+  <title>SolCheck — 3-Second Solana Token Safety Checkup, Wallet X-Ray & Blinks</title>
   <style>
     :root {
       --bg: #070b12;
@@ -30,7 +30,7 @@
     .container { max-width: 960px; margin: 0 auto; padding: 24px 18px 64px; }
     header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 34px; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 24px; gap: 12px; flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .logo {
@@ -46,12 +46,23 @@
     }
     .wallet-btn.connected { border-color: var(--green); color: var(--green); }
 
-    .hero { text-align: center; margin-bottom: 28px; }
+    .mode-tabs {
+      display: flex; justify-content: center; gap: 8px; margin-bottom: 22px;
+    }
+    .mode-tab {
+      padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .mode-tab.active {
+      background: rgba(20,241,149,0.14); border-color: var(--green); color: var(--green);
+    }
+
+    .hero { text-align: center; margin-bottom: 26px; }
     .hero h2 { font-size: clamp(26px, 4.5vw, 40px); font-weight: 900; letter-spacing: -0.8px; margin-bottom: 10px; }
-    .hero p { color: var(--muted); max-width: 600px; margin: 0 auto 22px; font-size: 15px; }
+    .hero p { color: var(--muted); max-width: 620px; margin: 0 auto 20px; font-size: 15px; }
 
     .search-box {
-      display: flex; gap: 10px; max-width: 680px; margin: 0 auto 14px;
+      display: flex; gap: 10px; max-width: 680px; margin: 0 auto 12px;
       background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 6px;
     }
     .search-box input {
@@ -64,8 +75,20 @@
     }
     .search-box button:disabled { opacity: 0.6; cursor: wait; }
 
+    .search-results {
+      max-width: 680px; margin: 0 auto 16px; display: none;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; text-align: left;
+    }
+    .search-results.show { display: block; }
+    .search-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .search-row:last-child { border-bottom: none; }
+    .search-row:hover { background: var(--card-alt); }
+
     .quick-picks {
-      display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 26px;
+      display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
     }
     .pill {
       background: var(--card); border: 1px solid var(--border); color: var(--muted);
@@ -156,6 +179,14 @@
     .mini-DANGER { background: rgba(239,68,68,0.18); color: var(--red); }
     .trend-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
 
+    .xray-panel { display: none; }
+    .xray-panel.show { display: block; }
+    .xray-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; background: var(--card-alt); border-radius: 10px; margin-bottom: 8px; cursor: pointer;
+    }
+    .xray-row:hover { border: 1px solid var(--green); }
+
     footer {
       margin-top: 42px; text-align: center; color: var(--muted); font-size: 12px;
       border-top: 1px solid var(--border); padding-top: 18px;
@@ -175,29 +206,49 @@
         <div class="logo">✓</div>
         <div>
           <h1>SolCheck</h1>
-          <span>Plain-English Solana Token Checkup • Solana Blinks</span>
+          <span>Plain-English Solana Token Checkup • Wallet X-Ray • Solana Blinks</span>
         </div>
       </div>
       <button id="walletBtn" class="wallet-btn">Connect Phantom / Solflare</button>
     </header>
 
-    <section class="hero">
-      <h2>Is this Solana token safe?</h2>
-      <p>Paste any Solana token address to get a 3-second plain-English safety checkup—combining live CoinGecko Onchain liquidity &amp; order-flow analytics with Solana Mint/Freeze authority verification.</p>
+    <div class="mode-tabs">
+      <button id="tabToken" class="mode-tab active">🔍 Token Safety Checkup</button>
+      <button id="tabXray" class="mode-tab">🩺 Wallet X-Ray</button>
+    </div>
 
-      <form id="checkForm" class="search-box">
-        <input id="mintInput" type="text" placeholder="Paste Solana token mint address (e.g. JUPyiwr...)" required />
-        <button id="checkBtn" type="submit">Check Token</button>
-      </form>
+    <div id="tokenMode">
+      <section class="hero">
+        <h2>Is this Solana token safe?</h2>
+        <p>Search by <strong>token name/symbol</strong> or paste any Solana mint address for a 3-second plain-English checkup—combining CoinGecko Onchain analytics with live Solana Mint/Freeze authority verification.</p>
 
-      <div class="quick-picks">
-        <button class="pill" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">Check JUP</button>
-        <button class="pill" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">Check BONK</button>
-        <button class="pill" data-mint="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm">Check WIF</button>
-      </div>
-    </section>
+        <form id="checkForm" class="search-box">
+          <input id="mintInput" type="text" placeholder="Type token name (e.g. JUP, BONK, WIF) or paste Solana mint…" required />
+          <button id="checkBtn" type="submit">Check</button>
+        </form>
+        <div id="searchResults" class="search-results"></div>
 
-    <section id="reportCard" class="report-card"></section>
+        <div class="quick-picks">
+          <button class="pill" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">Check JUP</button>
+          <button class="pill" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">Check BONK</button>
+          <button class="pill" data-mint="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm">Check WIF</button>
+        </div>
+      </section>
+
+      <section id="reportCard" class="report-card"></section>
+    </div>
+
+    <div id="xrayMode" class="xray-panel">
+      <section class="hero">
+        <h2>Solana Wallet X-Ray</h2>
+        <p>Paste any Solana wallet address (or connect Phantom/Solflare) to scan all SPL tokens, value them with CoinGecko API, and flag illiquid or unpriced risk tokens.</p>
+        <form id="xrayForm" class="search-box">
+          <input id="walletInput" type="text" placeholder="Paste any Solana wallet address…" required />
+          <button id="xrayBtn" type="submit">Scan Wallet</button>
+        </form>
+      </section>
+      <section id="xrayCard" class="report-card"></section>
+    </div>
 
     <section>
       <div class="section-title">
@@ -238,6 +289,15 @@
       setTimeout(() => { el.style.display = 'none'; }, 2600);
     };
 
+    function switchMode(mode) {
+      document.getElementById('tabToken').classList.toggle('active', mode === 'token');
+      document.getElementById('tabXray').classList.toggle('active', mode === 'xray');
+      document.getElementById('tokenMode').style.display = mode === 'token' ? 'block' : 'none';
+      document.getElementById('xrayMode').classList.toggle('show', mode === 'xray');
+    }
+    document.getElementById('tabToken').addEventListener('click', () => switchMode('token'));
+    document.getElementById('tabXray').addEventListener('click', () => switchMode('xray'));
+
     function renderSparklineSvg(points) {
       if (!points || points.length < 2) {
         return '<div style="font-size:12px;color:var(--muted)">24h OHLCV chart not yet available for this pool.</div>';
@@ -257,7 +317,40 @@
       </svg>`;
     }
 
+    window.downloadSafetyCardPng = () => {
+      if (!currentReport) return;
+      const d = currentReport;
+      const canvas = document.createElement('canvas');
+      canvas.width = 900; canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#070b12'; ctx.fillRect(0, 0, 900, 480);
+      ctx.strokeStyle = d.verdict === 'SAFE' ? '#14f195' : d.verdict === 'CAUTION' ? '#f59e0b' : '#ef4444';
+      ctx.lineWidth = 4; ctx.strokeRect(20, 20, 860, 440);
+      ctx.fillStyle = '#14f195'; ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('SolCheck  •  Solana Token Safety Report', 48, 72);
+      ctx.fillStyle = '#f3f7ff'; ctx.font = 'bold 46px sans-serif';
+      ctx.fillText(`${d.symbol}  —  ${d.verdict} (${d.safetyScore}/100)`, 48, 146);
+      ctx.fillStyle = '#8da0be'; ctx.font = '20px sans-serif';
+      ctx.fillText(d.headline.slice(0, 74), 48, 192);
+      ctx.fillStyle = '#f3f7ff'; ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(`Price: ${fmtUsd(d.priceUsd)}   |   Liquidity: ${fmtUsd(d.liquidityUsd)}   |   24h Vol: ${fmtUsd(d.volume24hUsd)}`, 48, 255);
+      ctx.font = '20px sans-serif';
+      d.findings.slice(0, 3).forEach((f, idx) => {
+        ctx.fillStyle = f.status === 'pass' ? '#14f195' : f.status === 'warn' ? '#f59e0b' : '#ef4444';
+        ctx.fillText(`${f.status === 'pass' ? '✓' : '!'} ${f.title}`, 48, 315 + idx * 34);
+      });
+      ctx.fillStyle = '#8da0be'; ctx.font = '16px sans-serif';
+      ctx.fillText('Powered by CoinGecko API  •  solcheck-web.vercel.app', 48, 434);
+      const a = document.createElement('a');
+      a.download = `SolCheck-${d.symbol}-${d.verdict}-${d.safetyScore}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      showToast('Safety Report Card PNG downloaded!');
+    };
+
     async function inspectMint(mint) {
+      switchMode('token');
+      document.getElementById('searchResults').classList.remove('show');
       const card = document.getElementById('reportCard');
       const btn = document.getElementById('checkBtn');
       document.getElementById('mintInput').value = mint;
@@ -323,16 +416,86 @@
 
           <div class="actions-bar">
             <button class="btn btn-primary" onclick="copyBlink('${dialUrl}')">⚡ Copy Solana Blink</button>
-            <a class="btn btn-purple" href="${dialUrl}" target="_blank" rel="noreferrer">Open in Dialect Blink</a>
+            <button class="btn btn-purple" onclick="downloadSafetyCardPng()">🖼️ Download PNG Card</button>
             <a class="btn" href="${jupUrl}" target="_blank" rel="noreferrer">Trade on Jupiter</a>
-            <a class="btn" href="https://x.com/intent/tweet?text=${tweetText}" target="_blank" rel="noreferrer">Share Verdict on X</a>
+            <a class="btn" href="https://x.com/intent/tweet?text=${tweetText}" target="_blank" rel="noreferrer">Share on X</a>
           </div>
         `;
       } catch (err) {
         card.innerHTML = `<p style="color:var(--red);font-weight:700">Error: ${err.message}</p>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Check Token';
+        btn.textContent = 'Check';
+      }
+    }
+
+    async function searchByName(query) {
+      const box = document.getElementById('searchResults');
+      box.classList.add('show');
+      box.innerHTML = '<div class="search-row"><span style="color:var(--muted)">Searching CoinGecko Solana pools…</span></div>';
+      try {
+        const res = await fetch('/api/search?q=' + encodeURIComponent(query));
+        const data = await res.json();
+        if (!data.tokens || data.tokens.length === 0) {
+          box.innerHTML = '<div class="search-row"><span style="color:var(--muted)">No Solana tokens found. Try another symbol or paste a mint address.</span></div>';
+          return;
+        }
+        box.innerHTML = data.tokens.map((t) => `
+          <div class="search-row" onclick="inspectMint('${t.mint}')">
+            <div>
+              <strong>${t.symbol}</strong> <span style="color:var(--muted);font-size:12px">${t.pairName} (${t.dex})</span>
+            </div>
+            <div style="text-align:right;font-size:12px">
+              <strong>${fmtUsd(t.priceUsd)}</strong>
+              <span style="color:var(--muted);margin-left:8px">Liq ${fmtUsd(t.liquidityUsd)}</span>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="search-row"><span style="color:var(--red)">${err.message}</span></div>`;
+      }
+    }
+
+    async function runXray(wallet) {
+      const card = document.getElementById('xrayCard');
+      card.classList.add('show');
+      card.innerHTML = '<p style="color:var(--muted)">Scanning Solana wallet SPL holdings with CoinGecko API…</p>';
+      try {
+        const res = await fetch('/api/wallet-xray/' + encodeURIComponent(wallet));
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Wallet X-Ray failed');
+        const gradeColor = d.healthGrade === 'A' ? 'var(--green)' : d.healthGrade === 'B' ? 'var(--amber)' : 'var(--red)';
+        card.innerHTML = `
+          <div class="report-top">
+            <div>
+              <div class="token-title">Wallet Health Grade: <span style="color:${gradeColor}">${d.healthGrade}</span></div>
+              <div class="token-sub">${d.wallet.slice(0, 8)}…${d.wallet.slice(-6)}</div>
+            </div>
+            <div class="score-circle" style="border-color:${gradeColor}">
+              <div class="score-num" style="color:${gradeColor}">${fmtUsd(d.totalUsd)}</div>
+              <div class="score-cap">${d.solBalance} SOL</div>
+            </div>
+          </div>
+          <div class="headline">${d.summary}</div>
+          <div>
+            ${d.tokens.length === 0 ? '<p style="color:var(--muted)">No SPL tokens found in this wallet.</p>' : d.tokens.map((t) => `
+              <div class="xray-row" onclick="inspectMint('${t.mint}')">
+                <div>
+                  <strong>${t.mint.slice(0, 6)}…${t.mint.slice(-4)}</strong>
+                  <div style="font-size:12px;color:var(--muted)">${t.amount} tokens • Click to run safety check</div>
+                </div>
+                <div style="text-align:right">
+                  <strong>${t.valueUsd != null ? fmtUsd(t.valueUsd) : 'Unpriced'}</strong>
+                  <div style="font-size:11px;color:${t.status === 'priced' ? 'var(--green)' : 'var(--amber)'}">
+                    ${t.status === 'priced' ? 'CoinGecko Priced' : '⚠️ Illiquid / Check Risk'}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } catch (err) {
+        card.innerHTML = `<p style="color:var(--red);font-weight:700">${err.message}</p>`;
       }
     }
 
@@ -374,8 +537,16 @@
 
     document.getElementById('checkForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const mint = document.getElementById('mintInput').value.trim();
-      if (mint) inspectMint(mint);
+      const val = document.getElementById('mintInput').value.trim();
+      if (!val) return;
+      if (val.length >= 32 && !val.includes(' ')) inspectMint(val);
+      else searchByName(val);
+    });
+
+    document.getElementById('xrayForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const w = document.getElementById('walletInput').value.trim();
+      if (w) runXray(w);
     });
 
     document.querySelectorAll('.pill').forEach((btn) => {
@@ -394,8 +565,9 @@
         const btn = document.getElementById('walletBtn');
         btn.classList.add('connected');
         btn.textContent = connectedWallet.slice(0, 4) + '…' + connectedWallet.slice(-4);
-        showToast('Solana wallet connected!');
-      } catch (err) {
+        document.getElementById('walletInput').value = connectedWallet;
+        showToast('Wallet connected! Try Wallet X-Ray.');
+      } catch {
         showToast('Wallet connection cancelled');
       }
     });

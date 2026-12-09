@@ -484,3 +484,154 @@ export async function buildBlinkMemoTx(
 
   return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64');
 }
+
+export async function searchSolanaTokens(query: string): Promise<TrendingTokenCard[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const cacheKey = `search:${q.toLowerCase()}`;
+  const cached = getCache<TrendingTokenCard[]>(cacheKey);
+  if (cached) return cached;
+
+  const res = await fetchCoinGeckoOnchain<{
+    data?: Array<{
+      id: string;
+      attributes?: {
+        address?: string;
+        name?: string;
+        base_token_price_usd?: string | null;
+        reserve_in_usd?: string | null;
+        volume_usd?: { h24?: string | null };
+        price_change_percentage?: { h1?: string | null };
+      };
+      relationships?: {
+        dex?: { data?: { id?: string } };
+        base_token?: { data?: { id?: string } };
+      };
+    }>;
+  }>(`/search/pools?query=${encodeURIComponent(q)}&network=solana&page=1`);
+
+  const seen = new Set<string>();
+  const out: TrendingTokenCard[] = [];
+  for (const p of res.data || []) {
+    const mint = (p.relationships?.base_token?.data?.id || '').replace(/^solana_/, '');
+    if (!mint || seen.has(mint)) continue;
+    seen.add(mint);
+    const pairName = p.attributes?.name || 'TOKEN / SOL';
+    const symbol = pairName.split('/')[0].trim();
+    const liquidityUsd = Number(p.attributes?.reserve_in_usd || 0) || 0;
+    const priceChange1h = Number(p.attributes?.price_change_percentage?.h1 || 0) || 0;
+    let verdict: SafetyVerdict = 'CAUTION';
+    if (liquidityUsd >= 100_000 && priceChange1h > -15) verdict = 'SAFE';
+    else if (liquidityUsd < 15_000 || priceChange1h <= -20) verdict = 'DANGER';
+
+    out.push({
+      mint,
+      poolAddress: p.attributes?.address || p.id.replace(/^solana_/, ''),
+      symbol,
+      pairName,
+      dex: p.relationships?.dex?.data?.id || 'solana',
+      priceUsd: Number(p.attributes?.base_token_price_usd || 0) || 0,
+      priceChange1h,
+      liquidityUsd,
+      volume24hUsd: Number(p.attributes?.volume_usd?.h24 || 0) || 0,
+      verdict,
+    });
+    if (out.length >= 8) break;
+  }
+
+  setCache(cacheKey, out, 45);
+  return out;
+}
+
+export async function runWalletXray(walletAddress: string): Promise<{
+  wallet: string;
+  solBalance: number;
+  totalUsd: number;
+  healthGrade: 'A' | 'B' | 'C';
+  summary: string;
+  tokens: Array<{
+    mint: string;
+    amount: number;
+    priceUsd: number | null;
+    valueUsd: number | null;
+    status: 'priced' | 'unpriced_risk';
+  }>;
+}> {
+  const rpc = process.env.SOLANA_MAINNET_RPC || 'https://api.mainnet-beta.solana.com';
+  const conn = new Connection(rpc, 'confirmed');
+  const owner = new PublicKey(walletAddress.trim());
+  const TOKEN_PROGRAM = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+  const WSOL = 'So11111111111111111111111111111111111111112';
+
+  const [lamports, accounts] = await Promise.all([
+    conn.getBalance(owner),
+    conn.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM }),
+  ]);
+
+  const rawHoldings: Array<{ mint: string; amount: number }> = [];
+  for (const item of accounts.value) {
+    const info = item.account.data.parsed?.info;
+    if (!info) continue;
+    const amt = Number(info.tokenAmount?.uiAmount || 0);
+    const dec = Number(info.tokenAmount?.decimals || 0);
+    if (amt > 0 && dec > 0 && info.mint) {
+      rawHoldings.push({ mint: String(info.mint), amount: amt });
+    }
+  }
+
+  const mintsToPrice = [WSOL, ...rawHoldings.slice(0, 25).map((h) => h.mint)];
+  const priceRes = await fetchCoinGeckoOnchain<{
+    data?: { attributes?: { token_prices?: Record<string, string | null> } };
+  }>(`/simple/networks/solana/token_price/${encodeURIComponent(mintsToPrice.join(','))}`).catch(
+    () => ({ data: undefined })
+  );
+  const priceMap = priceRes.data?.attributes?.token_prices || {};
+  const solPrice = Number(priceMap[WSOL] || 0) || 0;
+  const solBalance = Number((lamports / 1e9).toFixed(4));
+
+  let unpricedCount = 0;
+  const tokens = rawHoldings.slice(0, 20).map((h) => {
+    const p = Number(priceMap[h.mint] || 0);
+    if (!Number.isFinite(p) || p <= 0) {
+      unpricedCount += 1;
+      return {
+        mint: h.mint,
+        amount: Number(h.amount.toFixed(4)),
+        priceUsd: null,
+        valueUsd: null,
+        status: 'unpriced_risk' as const,
+      };
+    }
+    return {
+      mint: h.mint,
+      amount: Number(h.amount.toFixed(4)),
+      priceUsd: p,
+      valueUsd: Number((h.amount * p).toFixed(2)),
+      status: 'priced' as const,
+    };
+  });
+
+  tokens.sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
+  const totalUsd = Number(
+    (solBalance * solPrice + tokens.reduce((acc, t) => acc + (t.valueUsd ?? 0), 0)).toFixed(2)
+  );
+
+  let healthGrade: 'A' | 'B' | 'C' = 'A';
+  let summary = 'Clean wallet — all active SPL tokens have live CoinGecko market pricing.';
+  if (unpricedCount >= 3) {
+    healthGrade = 'C';
+    summary = `Found ${unpricedCount} unpriced / illiquid SPL tokens — click any token below to inspect for rug risk.`;
+  } else if (unpricedCount >= 1) {
+    healthGrade = 'B';
+    summary = `Mostly healthy, with ${unpricedCount} unpriced long-tail token(s) worth reviewing.`;
+  }
+
+  return {
+    wallet: walletAddress.trim(),
+    solBalance,
+    totalUsd,
+    healthGrade,
+    summary,
+    tokens,
+  };
+}
