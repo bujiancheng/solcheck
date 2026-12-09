@@ -7,6 +7,7 @@ import {
   getTrendingTokens,
   runTokenCheckup,
 } from './checkup.js';
+import { INDEX_HTML } from './ui.js';
 
 const SOLANA_MAINNET_CHAIN_ID = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 
@@ -30,7 +31,11 @@ export function createApp() {
     next();
   });
 
-  // Serve static frontend for local dev (Vercel serves public/ automatically)
+  // Serve bundled consumer web UI directly (100% reliable on Vercel Serverless + local)
+  app.get('/', (_req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(INDEX_HTML);
+  });
   app.use(express.static(path.resolve(process.cwd(), 'public')));
 
   app.get('/api/health', (_req, res) => {
