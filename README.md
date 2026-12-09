@@ -8,9 +8,10 @@ SolCheck helps everyday crypto newcomers check if any Solana token is safe in **
 ---
 
 ## Live Demo
-- **Live Web App:** `https://solcheck-web.vercel.app`
-- **Solana Actions / Blinks Discovery:** `https://solcheck-web.vercel.app/actions.json`
-- **Sample Live Blink Endpoint (JUP):** `https://solcheck-web.vercel.app/api/actions/check/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN`
+- **Live Web App:** https://solcheck-web.vercel.app
+- **Demo Video (25s):** [Watch on YouTube](https://youtu.be/o_Yql7115Zc)
+- **Solana Actions / Blinks Discovery:** https://solcheck-web.vercel.app/actions.json
+- **Sample Live Blink Endpoint (JUP):** https://solcheck-web.vercel.app/api/actions/check/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN
 
 ---
 
